@@ -1,0 +1,52 @@
+# =====================================================================
+# Orquestração INTENCIONALMENTE VULNERÁVEL — laboratório de ataque.
+# Reúne os erros de configuração mais graves de Docker em produção.
+# Rode com:
+#   docker compose -f docker-compose.vuln.yml up -d --build
+# =====================================================================
+
+services:
+  db:
+    image: postgres:15
+    container_name: lab-vuln-db
+    restart: always
+    environment:
+      # [V6] Senha fraca e exposta em texto plano (igual ao projeto real).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+      POSTGRES_DB: defesa_civil
+    ports:
+      # [V7] Banco exposto em 0.0.0.0 — acessível de fora do host.
+      - "5432:5432"
+
+  backend:
+    build:
+      context: ../../../backend
+      dockerfile: ../security/docker-security/vulneravel/Dockerfile.backend.vuln
+    container_name: lab-vuln-backend
+    restart: always
+    ports:
+      - "8080:8080"
+
+    # [V8] Docker socket montado dentro do container.
+    #  - Dá ao container controle TOTAL do daemon Docker do host.
+    #  - É a falha que permite a FUGA DE CONTAINER demonstrada no
+    #    escape-poc.sh (criar um novo container com o disco do host
+    #    montado e virar root no host).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    # [V9] Privilégios excessivos.
+    #  - privileged=true remove quase todo o isolamento do kernel.
+    #  - Acesso a todos os devices do host.
+    privileged: true
+
+    # [V10] Capabilities perigosas adicionadas manualmente.
+    cap_add:
+      - SYS_ADMIN
+      - NET_ADMIN
+
+    # [V11] Segredos em texto plano no compose (versionado no git).
+    environment:
+      DATABASE_URL: "postgresql://postgres:123456@db:5432/defesa_civil"
+      JWT_SECRET: "123456"

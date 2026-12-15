@@ -1,0 +1,14 @@
+# Impede que segredos e lixo entrem na imagem (corrige V3).
+.env
+.env.*
+.git
+.gitignore
+node_modules
+dist
+build
+*.log
+docs
+**/*.test.ts
+vitest.config.ts
+vitest.setup.ts
+README.md

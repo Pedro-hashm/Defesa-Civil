@@ -1,0 +1,13 @@
+[*] usuario dentro do container atacante:
+uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)
+[*] docker.sock do host montado:
+srw-rw----    1 root     root             0 Dec 14 23:51 /var/run/docker.sock
+[*] criando container que monta a raiz / do HOST...
+=== hostname do HOST ===
+debuerreotype
+=== /etc/shadow do HOST [somente root le] ===
+root:*:20528:0:99999:7:::
+daemon:*:20528:0:99999:7:::
+bin:*:20528:0:99999:7:::
+=== gravando prova no HOST ===
+FUGA_CONFIRMADA

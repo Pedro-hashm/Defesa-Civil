@@ -1,0 +1,38 @@
+# =====================================================================
+# Dockerfile INTENCIONALMENTE VULNERÁVEL — apenas para o laboratório.
+# NÃO use em produção. Cada bloco abaixo é um erro de configuração
+# comum que o trabalho de Segurança da Informação pretende demonstrar.
+# =====================================================================
+
+# [V1] Imagem base "gorda" e com tag flutuante.
+#  - 'latest' não é reprodutível: a cada build pode vir uma imagem
+#    diferente, dificultando auditoria.
+#  - A variante completa do Debian traz centenas de pacotes (e CVEs)
+#    que a aplicação nunca usa, aumentando a superfície de ataque.
+FROM node:latest
+
+WORKDIR /app
+
+# [V2] Segredos "hardcoded" na imagem.
+#  - Qualquer um com acesso à imagem (docker history / docker save)
+#    lê estas credenciais. Ficam gravadas numa camada para sempre.
+ENV DATABASE_URL="postgresql://postgres:123456@db:5432/defesa_civil"
+ENV PASSWORD_PREFIXO="super_secret_prefix_123"
+ENV RECAPTCHA_SECRET_KEY="6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe"
+
+# [V3] Copia TODO o contexto (sem .dockerignore).
+#  - Entra .env, .git, node_modules local, chaves, etc.
+#  - Vaza segredos e aumenta o tamanho da imagem.
+COPY . .
+
+RUN npm install
+
+# [V4] Container roda como root (UID 0) — padrão do node:latest.
+#  - Não há instrução USER. Se a aplicação for comprometida, o
+#    atacante já está como root dentro do container, facilitando
+#    escalada e fuga (container escape).
+
+EXPOSE 8080
+
+# [V5] Processo principal como root e sem init.
+CMD ["npm", "run", "dev"]

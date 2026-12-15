@@ -1,0 +1,73 @@
+# =====================================================================
+# Orquestração ENDURECIDA (hardened). Corrige todas as falhas da
+# versão vulnerável. Senhas saem de um arquivo .env NÃO versionado.
+#
+# Rode com:
+#   docker compose -f docker-compose.secure.yml up -d --build
+#
+# Antes crie um arquivo .env ao lado (fora do git) com, p.ex.:
+#   POSTGRES_PASSWORD=$(openssl rand -hex 24)
+#   JWT_SECRET=$(openssl rand -hex 32)
+# =====================================================================
+
+services:
+  db:
+    image: postgres:15.14      # [F8] tag fixa (corrige V1/tag flutuante)
+    container_name: app-db
+    environment:
+      POSTGRES_USER: postgres
+      # [F9] Senha vem do ambiente/.env, nunca em texto plano aqui (V6).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      POSTGRES_DB: defesa_civil
+    ports:
+      # [F10] Porta publicada apenas no loopback do host (corrige V7).
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # [F11] Hardening de runtime aplicado a todos os serviços:
+    security_opt:
+      - no-new-privileges:true   # impede ganhar privilégios via setuid
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../../../backend
+      dockerfile: ../security/docker-security/seguro/Dockerfile.backend
+    container_name: app-backend
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/defesa_civil"
+      JWT_SECRET: ${JWT_SECRET:?defina no .env}
+
+    # [F12] SEM docker.sock, SEM privileged, SEM cap_add (corrige V8/V9/V10).
+
+    # [F13] Sistema de arquivos read-only + /tmp em tmpfs.
+    read_only: true
+    tmpfs:
+      - /tmp
+
+    # [F14] Remove TODAS as capabilities e devolve só o necessário.
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    # [F15] Limites de recursos — mitiga DoS por exaustão (CPU/memória).
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+    # [F16] Força usuário não-root também na orquestração (defesa em
+    #       profundidade, mesmo que a imagem errasse).
+    user: "1000:1000"
+
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
