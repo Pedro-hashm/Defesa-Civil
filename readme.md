@@ -1,261 +1,134 @@
-# 🛡️ Sistema de Treinamento para Formulários da Defesa Civil
+# Defesa Civil — Segurança de Containers Docker
 
-Sistema web desenvolvido com o objetivo de apoiar o treinamento e capacitação de usuários no preenchimento de formulários utilizados pela Defesa Civil.
+Este repositório contém uma aplicação acadêmica de treinamento de formulários da Defesa Civil e um laboratório de Segurança da Informação aplicado a Docker. O laboratório compara configurações vulneráveis e medidas de hardening, e demonstra como uma falha de execução de comandos na aplicação pode se combinar com acesso indevido ao Docker socket.
 
-A plataforma oferece um ambiente controlado para prática, validação e simulação de formulários, permitindo que usuários aprendam o processo de preenchimento sem impactar sistemas oficiais ou gerar registros reais.
+> **Escopo acadêmico.** Execute os laboratórios somente em Docker local e autorizado, com dados descartáveis. O diretório `security/docker-security/vulneravel/` contém configurações intencionalmente inseguras. Não use esses arquivos em produção.
 
-## 📋 Funcionalidades
+## Laboratório de segurança
 
-### 🔐 Autenticação e Controle de Acesso
+O elo de aplicação é simulado em `security/docker-security/rce-lab/`. O endpoint vulnerável concatena a entrada HTTP a um comando de shell, ilustrando **OS command injection (CWE-78)**. O Compose monta o Docker socket para mostrar que comandos executados pelo processo também conseguem consultar o daemon.
 
--   Registro de usuários
-    
--   Login e logout
-    
--   Controle de permissões
-    
--   Gerenciamento de sessões
-    
--   Recuperação de acesso
-    
+Essa falha é um cenário didático. Não foi identificada nas rotas reais do backend Defesa Civil. A demonstração do RCE usa `id` e `docker ps`. Ela não lê arquivos privados do host nem cria containers privilegiados.
 
-### 👥 Gestão de Usuários
+### Executar a demonstração didática
 
--   Visualização de usuários
-    
--   Edição de informações cadastrais
-    
--   Controle de permissões
-    
--   Ativação e desativação de contas
-    
+Em um terminal, na raiz do repositório:
 
-### 📢 Comunicados
+```sh
+docker compose -f security/docker-security/rce-lab/docker-compose.rce.yml up --build
+```
 
--   Publicação de comunicados
-    
--   Edição e atualização de conteúdo
-    
--   Visualização pelos usuários
-    
+Em outro terminal, teste a resposta comum e depois a entrada que injeta comandos:
 
-### 📝 Simulador de Formulários
+```sh
+curl.exe "http://127.0.0.1:8091/lab?nome=visitante"
+curl.exe "http://127.0.0.1:8091/lab?nome=aluno%27%3Bid%3Bdocker%20ps%3Bprintf%20%27"
+```
 
--   Simulação de formulários da Defesa Civil
-    
--   Validação de dados preenchidos
-    
--   Registro de tentativas
-    
--   Repetição de treinamentos
-    
--   Histórico de submissões
+`id` mostra o usuário efetivo dentro do container. `docker ps` mostra a consulta ao daemon via socket. Isso comprova execução de comandos no container e acesso ao daemon. A montagem do socket pode permitir operações muito mais poderosas, por isso não compartilhe o daemon com aplicações.
 
-## 🏗️ Arquitetura do Projeto
+Encerre o laboratório ao terminar:
 
-O sistema foi desenvolvido seguindo uma arquitetura web fullstack, composta por frontend, backend e banco de dados relacional.
+```sh
+docker compose -f security/docker-security/rce-lab/docker-compose.rce.yml down
+```
+
+O passo a passo, explicação da saída e correções estão em [security/docker-security/rce-lab/README.md](security/docker-security/rce-lab/README.md).
+
+### Achados e contramedidas estudados
+
+| Configuração vulnerável | Risco | Medida aplicada ou proposta |
+| --- | --- | --- |
+| Entrada HTTP concatenada em comando de shell | Execução de comandos no contexto do backend | Remover a execução de comandos ou usar processo com executável e argumentos fixos, sem shell |
+| Docker socket montado no container | Controle amplo do daemon Docker | Não montar o socket no backend |
+| Container executado como root | Maior impacto dentro do container após comprometimento | Usar usuário não-root |
+| `privileged` e capabilities extras | Redução do isolamento e privilégios excessivos | Remover `privileged` e aplicar `cap_drop: ALL` quando compatível |
+| Segredos em Dockerfile ou Compose versionado | Exposição em repositório, imagem ou histórico | Injetar segredos em runtime e rotacionar valores que já foram expostos |
+| Contexto de build sem `.dockerignore` | Inclusão acidental de `.env`, `.git` e arquivos sensíveis | Excluir arquivos privados do contexto de build |
+| Imagens com tags flutuantes e pacotes desnecessários | Builds difíceis de reproduzir e maior superfície | Fixar versões, reduzir componentes e revarrer periodicamente |
+| Porta de banco publicada em todas as interfaces | Acesso por outros dispositivos da rede | Limitar a publicação ao loopback ou manter o banco sem porta pública |
+
+O material preserva os cenários `vulneravel/` e `seguro/`, os resultados salvos do Trivy e o relatório completo em [RELATORIO-SEGURANCA-DOCKER.md](RELATORIO-SEGURANCA-DOCKER.md). As contagens de vulnerabilidades correspondem às imagens e datas registradas nos arquivos de evidência e podem mudar em novas varreduras.
+
+> A pasta `vulneravel/` inclui uma PoC histórica de acesso ao sistema de arquivos da VM Linux do Docker Desktop. Para a apresentação, use as evidências salvas e a demonstração restrita a `id` e `docker ps`. Não execute a PoC histórica em uma máquina compartilhada.
+
+## Aplicação Defesa Civil
+
+Sistema web acadêmico para apoiar o treinamento no preenchimento de formulários utilizados pela Defesa Civil. Os dados são de simulação e não geram registros oficiais.
+
+### Funcionalidades
+
+- Autenticação, sessões, permissões e recuperação de acesso
+- Gestão de usuários e contas
+- Publicação e edição de comunicados
+- Simulador e validação de formulários, com histórico de tentativas
+
+### Arquitetura e tecnologias
 
 ```text
-Frontend (Next.js)
-        │
-        ▼
-Backend (Node.js + Express)
-        │
-        ▼
-Banco de Dados (PostgreSQL)
-
+Frontend Next.js / React / TypeScript
+                 |
+Backend Node.js / Express / TypeScript / Prisma
+                 |
+Banco PostgreSQL
 ```
 
-## 🚀 Tecnologias Utilizadas
+O frontend usa TailwindCSS. Os testes usam Vitest. O banco de desenvolvimento é iniciado com Docker Compose.
 
-### Frontend
+### Pré-requisitos
 
--   Next.js
-    
--   React 19
-    
--   TypeScript
-    
--   TailwindCSS
-    
--   Google reCAPTCHA
-    
+- Git
+- Node.js e npm
+- Docker com Docker Compose
 
-### Backend
+### Instalação da aplicação
 
--   Node.js
-    
--   Express
-    
--   TypeScript
-    
--   Prisma ORM
-    
--   bcrypt
-    
+Clone o repositório e inicie o banco:
 
-### Banco de Dados
-
--   PostgreSQL
-    
--   Docker
-    
-
-### Testes
-
--   Vitest
-    
-## 📦 Pré-requisitos
-
-Antes de executar o projeto, certifique-se de possuir:
-
--   Node.js instalado
-    
--   Docker instalado
-    
--   Git instalado
-    
-## ⚙️ Instalação e Execução
-
-### 1. Clonar o repositório
-
-```bash
+```sh
 git clone https://github.com/Pedro-hashm/Defesa-Civil.git
 cd Defesa-Civil
-
+docker compose up -d
 ```
 
-### 2. Subir o banco de dados
+Configure o backend com os valores locais apropriados, instale dependências, aplique migrations e inicie o servidor:
 
-```bash
-docker-compose up -d
-
-```
-
-### 3. Configurar o backend
-
-```bash
+```sh
 cd backend
 npm install
-
-```
-
-Criar um arquivo `.env` com base no `.env.example`:
-
-```env
-DATABASE_URL="postgresql://postgres:123456@localhost:5432/defesa_civil"
-
-```
-
-### 4. Executar as migrations
-
-```bash
 npx prisma migrate dev
-
-```
-
-### 5. Popular o banco (opcional)
-
-```bash
-npx prisma db seed
-
-```
-
-### 6. Executar o backend
-
-```bash
 npm run dev
-
 ```
 
-### 7. Executar o frontend
+Em outro terminal, inicie o frontend:
 
-Em outro terminal:
-
-```bash
+```sh
 cd frontend
 npm install
 npm run dev
-
 ```
 
-## 🧪 Executando os Testes
+Configure as variáveis de ambiente a partir de `.env.example`, usando credenciais locais fortes e descartáveis. Não reutilize os valores demonstrativos antigos que aparecem nos arquivos de laboratório ou em documentação histórica.
+
+### Testes
 
 No diretório do backend:
 
-```bash
+```sh
 npm test
-
 ```
 
-Ou para modo observação:
-
-```bash
-npm run test:watch
-
-```
-
-## 🌐 Endereços da Aplicação
-
-Serviço
-
-Endereço
-
-Frontend
-
-[http://localhost:3000](http://localhost:3000/)
-
-Backend
-
-[http://localhost:3001](http://localhost:3001/)
-
-## 📁 Estrutura do Projeto
+## Organização relevante
 
 ```text
-Defesa-Civil/
-├── frontend/
-│   ├── app/
-│   ├── components/
-│   └── public/
-│
-├── backend/
-│   ├── prisma/
-│   ├── src/
-│   └── tests/
-│
-├── docker-compose.yml
-└── README.md
-
+backend/                         API e acesso a dados
+frontend/                        Interface web
+security/docker-security/
+  rce-lab/                       Simulação isolada de CWE-78 e acesso ao daemon
+  vulneravel/                    Cenário Docker intencionalmente inseguro
+  seguro/                        Proposta de hardening para comparação
+  scans/                         Evidências salvas do Trivy e do laboratório
+RELATORIO-SEGURANCA-DOCKER.md    Relatório técnico do estudo
 ```
 
-## 📚 Documentação
-
-Durante o desenvolvimento foram produzidos os seguintes artefatos:
-
--   Documento de Requisitos
-    
--   Diagrama Entidade-Relacionamento (DER)
-    
--   Modelo Lógico
-    
--   Dicionário de Dados
-    
--   Plano de Testes
-    
--   Documentação de Fluxo de Envio de Formulários
-    
--   Relatório Técnico
-    
--   Documento de Transferência de Tecnologia
-    
-## ⚠️ Observações
-
--   O sistema possui finalidade exclusivamente educacional e de treinamento.
-    
--   Nenhuma informação enviada possui validade oficial junto à Defesa Civil.
-    
--   Os dados persistidos são utilizados apenas para fins de simulação e aprendizagem.
-    
-## 👨‍💻 Equipe
-
-Projeto desenvolvido como atividade acadêmica no curso de Análise e Desenvolvimento de Sistemas, envolvendo atividades de levantamento de requisitos, modelagem, implementação, testes e documentação técnica.
+O conteúdo em `security/docker-security/` é voltado ao trabalho de Segurança da Informação. A aplicação Defesa Civil permanece um sistema acadêmico de treinamento.
