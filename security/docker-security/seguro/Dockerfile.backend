@@ -8,6 +8,10 @@
 #    e superfície de ataque que a imagem completa).
 FROM node:22-slim AS build
 
+# Prisma 4.16 precisa detectar OpenSSL no build para gerar o engine correto.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # [F2] Instala dependências de forma determinística, usando cache de
@@ -25,7 +29,7 @@ FROM node:22-slim AS runtime
 # [F3] Atualiza pacotes do SO para reduzir CVEs conhecidas e instala
 #      'dumb-init' como PID 1 (trata sinais/zumbis corretamente).
 RUN apt-get update && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends dumb-init \
+    && apt-get install -y --no-install-recommends dumb-init openssl \
     && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production

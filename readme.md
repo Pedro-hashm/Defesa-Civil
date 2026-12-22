@@ -35,6 +35,30 @@ docker compose -f security/docker-security/rce-lab/docker-compose.rce.yml down
 
 O passo a passo, explicação da saída e correções estão em [security/docker-security/rce-lab/README.md](security/docker-security/rce-lab/README.md).
 
+### Comparar Compose vulnerável e seguro
+
+Inicie o cenário vulnerável:
+
+```sh
+docker compose -f security/docker-security/vulneravel/docker-compose.vuln.yml up --build -d
+docker pull alpine:3.20
+docker exec lab-vuln-backend node /escape-poc.js
+docker compose -f security/docker-security/vulneravel/docker-compose.vuln.yml down
+```
+
+A PoC lista os containers e inicia um container Alpine descartável sem rede nem mounts do host. Ela demonstra controle do daemon pelo socket sem ler arquivos da máquina. As portas padrão são 8080 e 5432. Se estiverem ocupadas, use um override local que troque as portas para endereços de loopback.
+
+Para o cenário seguro, copie `security/docker-security/seguro/.env.example` para `security/docker-security/seguro/.env` e substitua os valores por credenciais descartáveis. Depois rode:
+
+```sh
+docker compose --env-file security/docker-security/seguro/.env -f security/docker-security/seguro/docker-compose.secure.yml up --build -d
+docker exec app-backend id
+docker inspect app-backend --format 'User={{.Config.User}} Privileged={{.HostConfig.Privileged}} CapDrop={{json .HostConfig.CapDrop}} Readonly={{.HostConfig.ReadonlyRootfs}} Mounts={{json .Mounts}}'
+docker compose --env-file security/docker-security/seguro/.env -f security/docker-security/seguro/docker-compose.secure.yml down
+```
+
+O seguro não tem Docker socket nem cliente Docker, portanto não rode a PoC nele. Confirme também que a API responde antes de apresentar o cenário como funcional. O Compose limita as portas padrão ao loopback. O arquivo `.env` local é ignorado pelo Git.
+
 ### Achados e contramedidas estudados
 
 | Configuração vulnerável | Risco | Medida aplicada ou proposta |
@@ -50,7 +74,7 @@ O passo a passo, explicação da saída e correções estão em [security/docker
 
 O material preserva os cenários `vulneravel/` e `seguro/`, os resultados salvos do Trivy e o relatório completo em [RELATORIO-SEGURANCA-DOCKER.md](RELATORIO-SEGURANCA-DOCKER.md). As contagens de vulnerabilidades correspondem às imagens e datas registradas nos arquivos de evidência e podem mudar em novas varreduras.
 
-> A pasta `vulneravel/` inclui uma PoC histórica de acesso ao sistema de arquivos da VM Linux do Docker Desktop. Para a apresentação, use as evidências salvas e a demonstração restrita a `id` e `docker ps`. Não execute a PoC histórica em uma máquina compartilhada.
+> O arquivo `security/docker-security/scans/demo-escape.txt` registra uma PoC histórica que acessou arquivos da VM Linux do Docker Desktop. Não repita essa execução ao vivo. A PoC atual em `vulneravel/escape-poc.js` foi limitada a consultar o daemon e iniciar um container sem rede e sem mounts do host.
 
 ## Aplicação Defesa Civil
 

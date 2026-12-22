@@ -30,11 +30,11 @@ services:
 
     # [V8] Docker socket montado dentro do container.
     #  - Dá ao container controle TOTAL do daemon Docker do host.
-    #  - É a falha que permite a FUGA DE CONTAINER demonstrada no
-    #    escape-poc.sh (criar um novo container com o disco do host
-    #    montado e virar root no host).
+    #  - Permite que o processo fale com o daemon e peça que ele crie
+    #    containers. A PoC atual usa somente um container descartavel.
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ./escape-poc.js:/escape-poc.js:ro
 
     # [V9] Privilégios excessivos.
     #  - privileged=true remove quase todo o isolamento do kernel.
